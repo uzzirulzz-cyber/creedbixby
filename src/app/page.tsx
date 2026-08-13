@@ -1,0 +1,93 @@
+'use client'
+import { useEffect, useState } from 'react'
+import { ViewRouterProvider, useRouter } from '@/components/router'
+import { Sidebar, TopBar } from '@/components/layout/sidebar'
+import { DashboardView } from '@/components/views/dashboard'
+import { LeadsView, CreateLeadDialog } from '@/components/views/leads'
+import { LeadGeneratorView } from '@/components/views/lead-generator'
+import { LeadDetailView } from '@/components/views/lead-detail'
+import { PipelineView } from '@/components/views/pipeline'
+import { ForecastView } from '@/components/views/forecast'
+import { ContactsView } from '@/components/views/contacts'
+import { CompaniesView } from '@/components/views/companies'
+import { CampaignsView } from '@/components/views/campaigns'
+import { FollowUpsView } from '@/components/views/followups'
+import { TemplatesView } from '@/components/views/templates'
+import { AnalyticsView } from '@/components/views/analytics'
+import { AiAssistantView } from '@/components/views/ai-assistant'
+import { EmailsView } from '@/components/views/emails'
+import { PaymentsView } from '@/components/views/payments'
+import { CalendarView } from '@/components/views/calendar'
+import { IntegrationsView } from '@/components/views/integrations'
+import { WebhooksView } from '@/components/views/webhooks'
+import { AuditView } from '@/components/views/audit'
+import { UsersView } from '@/components/views/users'
+import { ImportView } from '@/components/views/import'
+import { ExportView } from '@/components/views/export'
+import { SettingsView } from '@/components/views/settings'
+import { api } from '@/lib/api-client'
+
+function CurrentView() {
+  const { view, params } = useRouter()
+  // Special: leads list + detail modal
+  if (view === 'leads' && typeof params.detailId === 'string') {
+    return <LeadDetailView leadId={params.detailId as string} />
+  }
+
+  switch (view) {
+    case 'dashboard': return <DashboardView />
+    case 'leads': return <LeadsView />
+    case 'lead-generator': return <LeadGeneratorView />
+    case 'pipeline': return <PipelineView />
+    case 'forecast': return <ForecastView />
+    case 'contacts': return <ContactsView />
+    case 'companies': return <CompaniesView />
+    case 'campaigns': return <CampaignsView />
+    case 'followups': return <FollowUpsView />
+    case 'templates': return <TemplatesView />
+    case 'analytics': return <AnalyticsView />
+    case 'ai': return <AiAssistantView />
+    case 'emails': return <EmailsView />
+    case 'payments': return <PaymentsView />
+    case 'calendar': return <CalendarView />
+    case 'integrations': return <IntegrationsView />
+    case 'webhooks': return <WebhooksView />
+    case 'audit': return <AuditView />
+    case 'users': return <UsersView />
+    case 'import': return <ImportView />
+    case 'export': return <ExportView />
+    case 'settings': return <SettingsView />
+    default: return <DashboardView />
+  }
+}
+
+function Shell() {
+  const [user, setUser] = useState<{ name: string | null; email: string } | null>(null)
+  useEffect(() => {
+    api<{ name: string | null; email: string }>('/api/settings').then(setUser).catch(() => setUser({ name: 'Bixx Demo', email: 'pbdigi@outlook.com' }))
+  }, [])
+
+  return (
+    <div className="flex min-h-screen bg-background">
+      <Sidebar />
+      <div className="flex-1 flex flex-col min-w-0">
+        <TopBar user={user} />
+        <main className="flex-1 p-4 md:p-6 max-w-[1600px] w-full mx-auto">
+          <CurrentView />
+        </main>
+        <footer className="mt-auto border-t py-4 px-6 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+          <span>Creed CRM v2 · AI-native sales OS</span>
+          <span>Powered by Next.js 16, GLM-4.6, Prisma + shadcn/ui</span>
+        </footer>
+      </div>
+    </div>
+  )
+}
+
+export default function Home() {
+  return (
+    <ViewRouterProvider>
+      <Shell />
+    </ViewRouterProvider>
+  )
+}

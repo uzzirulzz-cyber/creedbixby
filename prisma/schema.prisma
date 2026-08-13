@@ -1,0 +1,329 @@
+// Creed CRM - Prisma schema
+// Full data model covering: users/auth, leads, contacts, companies, campaigns,
+// sales pipeline, follow-ups, templates, analytics events, audit log,
+// + advanced integrations: AI threads/messages, email log, payments,
+// calendar events, webhooks, notifications.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ──────────────────────────── Identity & Access ────────────────────────────
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String?
+  passwordHash  String?
+  avatarUrl     String?
+  role          String   @default("member") // owner | admin | member | viewer
+  status        String   @default("active") // active | suspended | invited
+  title         String?
+  phone         String?
+  timezone      String   @default("Asia/Karachi")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  lastLoginAt   DateTime?
+
+  ownedLeads      Lead[]          @relation("LeadOwner")
+  assignedLeads   Lead[]          @relation("LeadAssignee")
+  contacts        Contact[]
+  companies       Company[]
+  campaigns       Campaign[]
+  followUps       FollowUp[]
+  tasks           Task[]
+  aiThreads       AiThread[]
+  emails          EmailLog[]
+  payments        Payment[]
+  calendarEvents  CalendarEvent[]
+  auditLogs       AuditLog[]
+  notifications   Notification[]
+  createdTemplates Template[]
+}
+
+// ──────────────────────────── Sales / CRM Core ────────────────────────────
+
+model Company {
+  id          String   @id @default(cuid())
+  name        String
+  website     String?
+  industry    String?
+  size        String?  // "1-10", "11-50", "51-200", "201-1000", "1000+"
+  revenue     String?  // "0-1M", "1M-10M", "10M-100M", "100M+"
+  phone       String?
+  address     String?
+  city        String?
+  country     String?
+  description String?
+  tags        String   @default("[]") // JSON array
+  ownerId     String?
+  owner       User?    @relation(fields: [ownerId], references: [id])
+  contacts    Contact[]
+  leads       Lead[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  firstName String
+  lastName  String
+  email     String?
+  phone     String?
+  title     String?
+  companyId String?
+  company   Company? @relation(fields: [companyId], references: [id])
+  ownerId   String?
+  owner     User?    @relation(fields: [ownerId], references: [id])
+  source    String?  // "website" | "referral" | "cold-outreach" | "event" | "ad" | "other"
+  tags      String   @default("[]")
+  linkedin  String?
+  twitter   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  leads     Lead[]
+  followUps FollowUp[]
+  emails    EmailLog[]
+  events    CalendarEvent[]
+}
+
+model Lead {
+  id           String   @id @default(cuid())
+  name         String
+  email        String?
+  phone        String?
+  company      String?
+  companyId    String?
+  companyRel   Company? @relation(fields: [companyId], references: [id])
+  contactId    String?
+  contact      Contact? @relation(fields: [contactId], references: [id])
+  status       String   @default("new") // new | contacted | qualified | proposal | negotiation | won | lost
+  stage        String   @default("new")
+  value        Float    @default(0)
+  currency     String   @default("USD")
+  probability  Int      @default(0) // 0-100
+  source       String?
+  ownerId      String?
+  owner        User?    @relation("LeadOwner", fields: [ownerId], references: [id])
+  assigneeId   String?
+  assignee     User?    @relation("LeadAssignee", fields: [assigneeId], references: [id])
+  expectedCloseDate DateTime?
+  tags         String   @default("[]")
+  notes        String?
+  aiScore      Float?   // AI-computed lead score 0-100
+  aiSummary    String?  // AI-generated lead summary
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  followUps FollowUp[]
+  payments  Payment[]
+  tasks     Task[]
+}
+
+model Campaign {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  channel     String   @default("email") // email | sms | whatsapp | social | multi
+  status      String   @default("draft") // draft | active | paused | completed | archived
+  startDate   DateTime?
+  endDate     DateTime?
+  budget      Float?
+  spent       Float    @default(0)
+  ownerId     String?
+  owner       User?    @relation(fields: [ownerId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model FollowUp {
+  id        String   @id @default(cuid())
+  leadId    String?
+  lead      Lead?    @relation(fields: [leadId], references: [id])
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id])
+  ownerId   String?
+  owner     User?    @relation(fields: [ownerId], references: [id])
+  type      String   @default("call") // call | email | meeting | task | note
+  title     String
+  body      String?
+  dueAt     DateTime
+  completedAt DateTime?
+  status    String   @default("pending") // pending | done | snoozed | cancelled
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Task {
+  id        String   @id @default(cuid())
+  title     String
+  body      String?
+  leadId    String?
+  lead      Lead?    @relation(fields: [leadId], references: [id])
+  ownerId   String?
+  owner     User?    @relation(fields: [ownerId], references: [id])
+  priority  String   @default("medium") // low | medium | high | urgent
+  status    String   @default("todo") // todo | in_progress | done | blocked
+  dueAt     DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Template {
+  id        String   @id @default(cuid())
+  name      String
+  category  String   @default("email") // email | sms | call_script | proposal
+  subject   String?
+  body      String
+  variables String   @default("[]") // JSON array of variable names
+  createdBy String?
+  creator   User?    @relation(fields: [createdBy], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ──────────────────────────── Analytics & Audit ────────────────────────────
+
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  type      String   // "lead_created" | "lead_status_changed" | "deal_won" | ...
+  entity    String?  // "lead" | "contact" | "campaign" | ...
+  entityId  String?
+  userId    String?
+  meta      String   @default("{}") // JSON
+  value     Float?
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String   // "create" | "update" | "delete" | "login" | "export"
+  entity    String
+  entityId  String?
+  before    String?  // JSON snapshot
+  after     String?  // JSON snapshot
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  type      String   // "info" | "success" | "warning" | "error"
+  title     String
+  body      String?
+  read      Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+}
+
+// ──────────────────────────── Advanced Integrations ────────────────────────────
+
+model AiThread {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  title     String
+  context   String?  // e.g. "lead:<id>" or "campaign:<id>"
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages  AiMessage[]
+}
+
+model AiMessage {
+  id        String   @id @default(cuid())
+  threadId  String
+  thread    AiThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  role      String   // "user" | "assistant" | "system"
+  content   String
+  meta      String   @default("{}") // JSON
+  tokens    Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model EmailLog {
+  id        String   @id @default(cuid())
+  to        String
+  from      String
+  subject   String
+  body      String
+  status    String   @default("queued") // queued | sent | delivered | bounced | opened | clicked | failed
+  provider  String   @default("resend")
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id])
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  messageId String?  // provider message id
+  error     String?
+  sentAt    DateTime?
+  openedAt  DateTime?
+  createdAt DateTime @default(now())
+}
+
+model Payment {
+  id        String   @id @default(cuid())
+  leadId    String?
+  lead      Lead?    @relation(fields: [leadId], references: [id])
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  amount    Float
+  currency  String   @default("USD")
+  status    String   @default("pending") // pending | succeeded | failed | refunded
+  provider  String   @default("stripe")
+  providerPaymentId String?
+  invoiceUrl String?
+  description String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model CalendarEvent {
+  id        String   @id @default(cuid())
+  title     String
+  description String?
+  startAt   DateTime
+  endAt     DateTime
+  location  String?
+  meetUrl   String?
+  contactId String?
+  contact   Contact? @relation(fields: [contactId], references: [id])
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  source    String   @default("manual") // manual | google | outlook
+  providerEventId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Webhook {
+  id        String   @id @default(cuid())
+  url       String
+  event     String   // "lead.created" | "deal.won" | ...
+  secret    String?
+  active    Boolean  @default(true)
+  lastFiredAt DateTime?
+  lastStatus Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Integration {
+  id        String   @id @default(cuid())
+  provider  String   @unique // "google" | "stripe" | "resend" | "slack" | "openai"
+  status    String   @default("disconnected") // connected | disconnected | error
+  config    String   @default("{}") // JSON, secrets stored encrypted in prod
+  lastSyncAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

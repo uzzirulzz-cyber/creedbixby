@@ -1,0 +1,89 @@
+# Dependencies
+node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Testing
+/coverage
+
+# Next.js
+/.next/
+/out/
+
+# Production
+/build
+
+# Misc
+.DS_Store
+*.pem
+
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+dev.log
+server.log
+
+# Env files (keep .env.example)
+.env
+.env.local
+.env*.local
+
+# Vercel
+.vercel
+
+# Scripts artifacts
+.zscripts/
+
+# Local DB (regenerate via scripts/seed.ts)
+# Keep db/seed.db (bundled with deployment for serverless bootstrap)
+db/custom.db
+
+# Generated base64 seed (regenerate via scripts/build-seed-db.ts)
+# Keep this — it's needed for Vercel serverless cold start
+# src/lib/seed-db.ts
+
+# OS
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Cache
+.cache/
+.turbo/
+
+# Skill files (dev environment only, not part of the app)
+skills/
+
+# Upload directory (user uploads, not source)
+upload/
+
+# Examples (scaffold demos, not part of CRM)
+examples/
+
+# Mini services (scaffold, not part of CRM)
+mini-services/
+
+# Tests scaffold (not part of CRM)
+tests/
+
+# Creed source dump (was used during initial analysis)
+creed-source/
+
+# Worklog (internal dev log)
+worklog.md
+
+# Download dir (dev screenshots, not source)
+download/
+
+# Z.AI config (contains API token — do not commit)
+.z-ai-config
