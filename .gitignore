@@ -82,6 +82,9 @@ creed-source/
 # Worklog (internal dev log)
 worklog.md
 
+# Zscripts (dev environment scripts)
+.zscripts/
+
 # Download dir (dev screenshots, not source)
 download/
 
