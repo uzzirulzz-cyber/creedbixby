@@ -7,7 +7,7 @@ export function PipelineChart({ data }: { data: PipelineStageData[] }) {
   const total = data.reduce((s, d) => s + d.count, 0) || 1
   return (
     <div className="space-y-3">
-      <div className="flex h-3 rounded-full overflow-hidden bg-muted/40">
+      <div className="flex h-2 rounded-full overflow-hidden bg-muted/60">
         {data.map((d) => (
           <div
             key={d.stage}
@@ -19,12 +19,12 @@ export function PipelineChart({ data }: { data: PipelineStageData[] }) {
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
         {data.map((d) => (
-          <div key={d.stage} className="rounded-md border p-2.5 text-center">
+          <div key={d.stage} className="rounded-lg bg-muted/40 p-2.5 text-center">
             <div className="flex items-center justify-center gap-1.5 mb-1">
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: d.color }} />
-              <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{d.label}</span>
+              <span className="text-[10px] uppercase tracking-wide text-muted-foreground font-medium">{d.label}</span>
             </div>
-            <div className="text-lg font-bold">{d.count}</div>
+            <div className="text-lg font-bold tracking-tight">{d.count}</div>
             <div className="text-[10px] text-muted-foreground">{formatCurrency(d.value, 'USD')}</div>
           </div>
         ))}
@@ -89,10 +89,11 @@ export function TrendChart({ data }: { data: TimeSeriesPoint[] }) {
 
 export function SourceChart({ data }: { data: { name: string; count: number }[] }) {
   const total = data.reduce((s, d) => s + d.count, 0) || 1
-  const colors = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)', 'var(--chart-1)', 'var(--chart-2)']
+  // ByeWind chart palette: blue, emerald, indigo, amber, red, sky, violet
+  const colors = ['#3B82F6', '#10B981', '#6366F1', '#F59E0B', '#EF4444', '#7DD3FC', '#A78BFA']
   return (
     <div className="space-y-3">
-      <div className="flex h-3 rounded-full overflow-hidden bg-muted/40">
+      <div className="flex h-2 rounded-full overflow-hidden bg-muted/60">
         {data.map((d, i) => {
           const w = (d.count / total) * 100
           return <div key={d.name} style={{ width: `${w}%`, backgroundColor: colors[i % colors.length] }} />
@@ -102,7 +103,7 @@ export function SourceChart({ data }: { data: { name: string; count: number }[] 
         {data.sort((a, b) => b.count - a.count).map((d, i) => (
           <div key={d.name} className="flex items-center justify-between text-sm">
             <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: colors[i % colors.length] }} />
+              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colors[i % colors.length] }} />
               <span className="capitalize">{d.name}</span>
             </div>
             <div className="flex items-center gap-2">

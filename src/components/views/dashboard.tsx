@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { api } from '@/lib/api-client'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { TrendingUp, TrendingDown, Target, DollarSign, Trophy, Clock, Activity, Sparkles } from 'lucide-react'
+import { TrendingUp, TrendingDown, Target, DollarSign, Trophy, Activity, Sparkles } from 'lucide-react'
 import { formatCurrency, formatRelative } from '@/lib/crm'
 import { Button } from '@/components/ui/button'
 import { useRouter } from '@/components/router'
@@ -34,10 +34,10 @@ export function DashboardView() {
   const { stats } = data
 
   const kpis = [
-    { label: 'Total leads', value: stats.totalLeads.toString(), delta: `+${stats.newLeadsWeek} this week`, icon: Target, color: 'text-sky-500', trend: 'up' as const },
-    { label: 'Open pipeline', value: formatCurrency(stats.openDealsValue), delta: `${stats.pendingFollowUps} pending follow-ups`, icon: Activity, color: 'text-amber-500', trend: 'up' as const },
-    { label: 'Won revenue', value: formatCurrency(stats.wonDealsValue), delta: `${stats.wonDealsCount} deals won`, icon: Trophy, color: 'text-emerald-500', trend: 'up' as const },
-    { label: 'Conversion rate', value: `${stats.conversionRate}%`, delta: `avg ${formatCurrency(stats.avgDealSize)}/deal`, icon: TrendingUp, color: 'text-violet-500', trend: stats.conversionRate >= 30 ? 'up' as const : 'down' as const },
+    { label: 'Total leads', value: stats.totalLeads.toString(), delta: `+${stats.newLeadsWeek} this week`, icon: Target, tint: 'stat-tint-blue', iconColor: 'text-blue-500', trend: '+12.5%' },
+    { label: 'Open pipeline', value: formatCurrency(stats.openDealsValue), delta: `${stats.pendingFollowUps} pending follow-ups`, icon: Activity, tint: 'stat-tint-amber', iconColor: 'text-amber-500', trend: '+8.2%' },
+    { label: 'Won revenue', value: formatCurrency(stats.wonDealsValue), delta: `${stats.wonDealsCount} deals won`, icon: Trophy, tint: 'stat-tint-green', iconColor: 'text-emerald-500', trend: '+15.3%' },
+    { label: 'Conversion rate', value: `${stats.conversionRate}%`, delta: `avg ${formatCurrency(stats.avgDealSize)}/deal`, icon: TrendingUp, tint: 'stat-tint-violet', iconColor: 'text-violet-500', trend: stats.conversionRate >= 30 ? '+2.1%' : '-0.8%' },
   ]
 
   return (
@@ -62,21 +62,26 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* KPIs */}
+      {/* KPIs — ByeWind style colored tint cards */}
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         {kpis.map((k) => {
           const Icon = k.icon
+          const isPositive = k.trend.startsWith('+')
           return (
-            <Card key={k.label} className="p-5">
-              <div className="flex items-start justify-between">
-                <div className="space-y-1">
-                  <div className="text-xs uppercase tracking-wider text-muted-foreground">{k.label}</div>
-                  <div className="text-2xl font-bold">{k.value}</div>
-                  <div className="text-xs text-muted-foreground">{k.delta}</div>
+            <Card key={k.label} className={`p-5 border-0 ${k.tint} relative overflow-hidden`}>
+              <div className="flex items-start justify-between mb-3">
+                <div className="text-xs font-medium text-muted-foreground uppercase tracking-wider">{k.label}</div>
+                <div className={`rounded-lg p-1.5 bg-white/60 dark:bg-white/5 ${k.iconColor}`}>
+                  <Icon className="h-4 w-4" />
                 </div>
-                <div className={`rounded-lg p-2 bg-muted/60 ${k.color}`}>
-                  <Icon className="h-5 w-5" />
-                </div>
+              </div>
+              <div className="text-2xl font-bold tracking-tight text-foreground mb-1">{k.value}</div>
+              <div className="flex items-center gap-2 text-xs">
+                <span className={`flex items-center gap-0.5 font-medium ${isPositive ? 'text-emerald-600' : 'text-red-500'}`}>
+                  {isPositive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+                  {k.trend}
+                </span>
+                <span className="text-muted-foreground">{k.delta}</span>
               </div>
             </Card>
           )

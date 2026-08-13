@@ -26,14 +26,15 @@ import { ImportView } from '@/components/views/import'
 import { ExportView } from '@/components/views/export'
 import { SettingsView } from '@/components/views/settings'
 import { api } from '@/lib/api-client'
+import { Sheet, SheetContent } from '@/components/ui/sheet'
+import { Button } from '@/components/ui/button'
+import { Menu } from 'lucide-react'
 
 function CurrentView() {
   const { view, params } = useRouter()
-  // Special: leads list + detail modal
   if (view === 'leads' && typeof params.detailId === 'string') {
     return <LeadDetailView leadId={params.detailId as string} />
   }
-
   switch (view) {
     case 'dashboard': return <DashboardView />
     case 'leads': return <LeadsView />
@@ -63,21 +64,32 @@ function CurrentView() {
 
 function Shell() {
   const [user, setUser] = useState<{ name: string | null; email: string } | null>(null)
+  const [collapsed, setCollapsed] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+
   useEffect(() => {
     api<{ name: string | null; email: string }>('/api/settings').then(setUser).catch(() => setUser({ name: 'Bixx Demo', email: 'pbdigi@outlook.com' }))
   }, [])
 
   return (
     <div className="flex min-h-screen bg-background">
-      <Sidebar />
+      <Sidebar collapsed={collapsed} onToggleCollapse={() => setCollapsed(!collapsed)} />
+
+      {/* Mobile sidebar */}
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <SheetContent side="left" className="p-0 w-64">
+          <Sidebar collapsed={false} onToggleCollapse={() => setMobileOpen(false)} />
+        </SheetContent>
+      </Sheet>
+
       <div className="flex-1 flex flex-col min-w-0">
-        <TopBar user={user} />
+        <TopBar user={user} onToggleMobileSidebar={() => setMobileOpen(true)} />
         <main className="flex-1 p-4 md:p-6 max-w-[1600px] w-full mx-auto">
           <CurrentView />
         </main>
-        <footer className="mt-auto border-t py-4 px-6 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
-          <span>Creed CRM v2 · AI-native sales OS</span>
-          <span>Powered by Next.js 16, GLM-4.6, Prisma + shadcn/ui</span>
+        <footer className="mt-auto border-t py-3 px-6 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+          <span>Creed CRM v2 · ByeWind theme</span>
+          <span>Next.js 16 · GLM-4.6 · Prisma + shadcn/ui</span>
         </footer>
       </div>
     </div>
