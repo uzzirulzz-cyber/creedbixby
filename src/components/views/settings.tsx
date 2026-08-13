@@ -7,8 +7,19 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 import { useToast } from '@/hooks/use-toast'
-import { Save, User, Globe, Clock } from 'lucide-react'
+import { Save, User, Globe, Clock, RotateCcw, AlertTriangle, Loader2 } from 'lucide-react'
 
 interface Profile {
   id: string; email: string; name: string | null; role: string; status: string;
@@ -86,6 +97,51 @@ export function SettingsView() {
           <div>Member since: {new Date(profile.createdAt).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>
           <div>Role: <span className="capitalize font-medium text-foreground">{profile.role}</span></div>
           <div>Plan: <span className="font-medium text-foreground">Hobby</span> · <a href="#" className="text-primary hover:underline">Upgrade</a></div>
+        </div>
+      </Card>
+
+      {/* Danger zone — Reset Dashboard */}
+      <Card className="p-5 space-y-3 border-destructive/30">
+        <div className="flex items-center gap-2 text-sm font-medium text-destructive">
+          <AlertTriangle className="h-4 w-4" /> Danger Zone
+        </div>
+        <div className="space-y-2">
+          <div className="text-sm font-medium">Reset Dashboard</div>
+          <div className="text-xs text-muted-foreground">
+            Clears all CRM data (leads, contacts, companies, campaigns, follow-ups, tasks, payments, emails, events, audit logs) and re-seeds fresh demo data. This action cannot be undone.
+          </div>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" className="gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/5">
+                <RotateCcw className="h-3.5 w-3.5" /> Reset Dashboard
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Reset all dashboard data?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  This will permanently delete all leads, contacts, companies, campaigns, and other CRM data, then re-seed the database with fresh demo data. This action cannot be undone.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={async () => {
+                    try {
+                      const res = await api<{ message: string; deletedRecords?: number }>('/api/admin/reset', { method: 'POST' })
+                      toast({ title: '✓ Dashboard reset', description: res.message ?? `${res.deletedRecords ?? 0} records deleted` })
+                      setTimeout(() => window.location.reload(), 1500)
+                    } catch (e) {
+                      toast({ title: 'Reset failed', description: e instanceof Error ? e.message : '', variant: 'destructive' })
+                    }
+                  }}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  Yes, reset everything
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       </Card>
     </div>

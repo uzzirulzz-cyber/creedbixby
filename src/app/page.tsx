@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { ViewRouterProvider, useRouter } from '@/components/router'
+import { AuthProvider, useAuth } from '@/components/auth-context'
 import { Sidebar, TopBar } from '@/components/layout/sidebar'
 import { DashboardView } from '@/components/views/dashboard'
 import { LeadsView, CreateLeadDialog } from '@/components/views/leads'
@@ -25,10 +26,10 @@ import { UsersView } from '@/components/views/users'
 import { ImportView } from '@/components/views/import'
 import { ExportView } from '@/components/views/export'
 import { SettingsView } from '@/components/views/settings'
+import { LoginView } from '@/components/views/login'
 import { api } from '@/lib/api-client'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
-import { Button } from '@/components/ui/button'
-import { Menu } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 
 function CurrentView() {
   const { view, params } = useRouter()
@@ -63,13 +64,19 @@ function CurrentView() {
 }
 
 function Shell() {
+  const { authenticated, email, logout } = useAuth()
   const [user, setUser] = useState<{ name: string | null; email: string } | null>(null)
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
 
   useEffect(() => {
-    api<{ name: string | null; email: string }>('/api/settings').then(setUser).catch(() => setUser({ name: 'Bixx Demo', email: 'pbdigi@outlook.com' }))
-  }, [])
+    // Use the auth email, or fall back to fetching from settings
+    if (email) {
+      setUser({ name: 'Bixx Demo', email })
+    } else {
+      api<{ name: string | null; email: string }>('/api/settings').then(setUser).catch(() => setUser({ name: 'Bixx Demo', email: 'pbdigi@outlook.com' }))
+    }
+  }, [email])
 
   return (
     <div className="flex min-h-screen bg-background">
@@ -89,17 +96,40 @@ function Shell() {
         </main>
         <footer className="mt-auto border-t py-3 px-6 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
           <span>Creed CRM v2 · ByeWind theme</span>
-          <span>Next.js 16 · GLM-4.6 · Prisma + shadcn/ui</span>
+          <div className="flex items-center gap-3">
+            <span>Next.js 16 · GLM-4.5 · Prisma + shadcn/ui</span>
+            <button onClick={logout} className="text-primary hover:underline">Sign out</button>
+          </div>
         </footer>
       </div>
     </div>
   )
 }
 
+function App() {
+  const { authenticated, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    )
+  }
+
+  if (!authenticated) {
+    return <LoginView />
+  }
+
+  return <Shell />
+}
+
 export default function Home() {
   return (
-    <ViewRouterProvider>
-      <Shell />
-    </ViewRouterProvider>
+    <AuthProvider>
+      <ViewRouterProvider>
+        <App />
+      </ViewRouterProvider>
+    </AuthProvider>
   )
 }
