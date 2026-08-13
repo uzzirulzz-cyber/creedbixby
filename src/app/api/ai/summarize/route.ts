@@ -3,13 +3,33 @@ import { db } from '@/lib/db'
 import { getCurrentUserId, audit } from '@/lib/session'
 import { ok, notFound, err, withErrorHandler, parseBody } from '@/lib/api'
 import { ensureZaiConfig } from '@/lib/zai-config'
+import { createChatCompletion, isVectorEngineConfigured } from '@/lib/vectorengine'
 import ZAI from 'z-ai-web-dev-sdk'
 
 export const dynamic = 'force-dynamic'
 
+async function callAI(messages: Array<{ role: 'system' | 'user'; content: string }>, temperature = 0.4, maxTokens = 280): Promise<string> {
+  if (await isVectorEngineConfigured()) {
+    try {
+      const res = await createChatCompletion({ messages, temperature, maxTokens })
+      return res.content
+    } catch (e) {
+      console.warn('[ai/summarize] VectorEngine failed, falling back:', e instanceof Error ? e.message : '')
+    }
+  }
+  ensureZaiConfig()
+  const zai = await ZAI.create()
+  const completion = await zai.chat.completions.create({
+    messages,
+    temperature,
+    max_tokens: maxTokens,
+  } as Parameters<typeof zai.chat.completions.create>[0])
+  return completion.choices[0]?.message?.content ?? ''
+}
+
 // POST /api/ai/summarize { leadId }
 export const POST = withErrorHandler(async (req: NextRequest) => {
-  const body = await parseBody<{ leadId?: string; kind?: 'lead' | 'contact' | 'company' }>(req)
+  const body = await parseBody<{ leadId?: string }>(req)
   if (!body.leadId) return err('leadId is required', 422)
   const userId = await getCurrentUserId()
 
@@ -30,19 +50,12 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
 
   let summary = ''
   try {
-    ensureZaiConfig()
-    const zai = await ZAI.create()
-    const completion = await zai.chat.completions.create({
-      messages: [
-        { role: 'system', content: 'You summarize CRM lead records for sales reps. Produce a crisp 4-bullet summary: (1) who they are, (2) where they are in the funnel, (3) what\'s been done, (4) recommended next step. Plain text, no markdown headings.' },
-        { role: 'user', content: JSON.stringify(context) },
-      ],
-      temperature: 0.4,
-      max_tokens: 280,
-    })
-    summary = completion.choices[0]?.message?.content ?? ''
+    summary = await callAI([
+      { role: 'system', content: 'You summarize CRM lead records for sales reps. Produce a crisp 4-bullet summary: (1) who they are, (2) where they are in the funnel, (3) what\'s been done, (4) recommended next step. Plain text, no markdown headings.' },
+      { role: 'user', content: JSON.stringify(context) },
+    ], 0.4, 280)
   } catch (e) {
-    console.error('[ai/summarize] ZAI failed', e)
+    console.error('[ai/summarize] AI failed', e)
     summary = `Summary unavailable (AI backend error). Stage: ${lead.stage}, value ${lead.value} ${lead.currency}, ${lead.followUps.length} follow-ups, ${lead.tasks.length} tasks.`
   }
 

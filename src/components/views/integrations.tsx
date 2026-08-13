@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   Sparkles, Mail, CreditCard, Calendar, MessageSquare, Hash, Users, Plug,
   CheckCircle2, RefreshCw, Send, Globe, Cloud, ExternalLink, Loader2
@@ -63,8 +64,13 @@ const CUSTOM_CONFIG: Record<string, { fields: { key: string; label: string; plac
     helpText: 'Test mode is free. Get your secret key at dashboard.stripe.com/apikeys.',
   },
   openai: {
-    fields: [{ key: 'apiKey', label: 'API Key', placeholder: 'sk-xxxx (optional)', type: 'password' }],
-    helpText: 'Optional. Without a key, AI chat uses the bundled GLM-4.6 sandbox token.',
+    fields: [
+      { key: 'apiKey', label: 'VectorEngine API Key', placeholder: 'sk-xxxxxxxxxxxxxxxx', type: 'password', help: 'Get your key at https://api.vectorengine.ai/console/personal' },
+      { key: 'model', label: 'Model', placeholder: 'glm-4.5-flash', help: 'Choose a model (566+ available)' },
+    ],
+    testEndpoint: '/api/integrations/openai/test',
+    helpLink: 'https://api.vectorengine.ai/console/personal',
+    helpText: 'VectorEngine — 566+ AI models (GPT-4o, Claude, GLM, DeepSeek, Llama). Powers AI chat, lead scoring, and summaries.',
   },
   google: {
     fields: [
@@ -156,12 +162,15 @@ export function IntegrationsView() {
       for (const [k, v] of Object.entries(formValues)) {
         if (v) body[k] = v
       }
-      const res = await api<{ connected: boolean; message: string; botUsername?: string }>(testEndpoint, {
+      const res = await api<{ connected: boolean; message: string; botUsername?: string; modelCount?: number; testResponse?: string }>(testEndpoint, {
         method: 'POST',
         body: JSON.stringify(body),
       })
       if (res.connected) {
-        toast({ title: '✓ Connected', description: res.message })
+        const desc = res.testResponse
+          ? `${res.modelCount ?? 0} models · AI: "${res.testResponse.slice(0, 80)}"`
+          : res.message
+        toast({ title: '✓ Connected', description: desc })
         setEditing(null); setFormValues({}); refresh()
       } else {
         toast({ title: 'Failed', description: res.message, variant: 'destructive' })
@@ -248,12 +257,30 @@ export function IntegrationsView() {
                     {custom?.fields.map((f) => (
                       <div key={f.key}>
                         <Label className="text-xs">{f.label}</Label>
-                        <Input
-                          type={f.type ?? 'text'}
-                          value={formValues[f.key] ?? ''}
-                          onChange={(e) => setFormValues({ ...formValues, [f.key]: e.target.value })}
-                          placeholder={f.placeholder}
-                        />
+                        {p.id === 'openai' && f.key === 'model' ? (
+                          <Select value={formValues[f.key] ?? 'glm-4.5-flash'} onValueChange={(v) => setFormValues({ ...formValues, [f.key]: v })}>
+                            <SelectTrigger className="h-9"><SelectValue placeholder="Select a model" /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="glm-4.5-flash">GLM-4.5 Flash (fast, cheap, recommended)</SelectItem>
+                              <SelectItem value="glm-4.5">GLM-4.5 (balanced)</SelectItem>
+                              <SelectItem value="glm-5-turbo">GLM-5 Turbo (most capable GLM)</SelectItem>
+                              <SelectItem value="gpt-4o-mini-2024-07-18">GPT-4o Mini (fast, cheap)</SelectItem>
+                              <SelectItem value="gpt-4o">GPT-4o (capable)</SelectItem>
+                              <SelectItem value="claude-sonnet-4-20250514">Claude Sonnet 4 (Anthropic)</SelectItem>
+                              <SelectItem value="claude-opus-5">Claude Opus 5 (most capable)</SelectItem>
+                              <SelectItem value="deepseek-v3-0324">DeepSeek V3</SelectItem>
+                              <SelectItem value="deepseek-reasoner">DeepSeek Reasoner (chain-of-thought)</SelectItem>
+                              <SelectItem value="llama-3-70b">Llama 3 70B (open source)</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Input
+                            type={f.type ?? 'text'}
+                            value={formValues[f.key] ?? ''}
+                            onChange={(e) => setFormValues({ ...formValues, [f.key]: e.target.value })}
+                            placeholder={f.placeholder}
+                          />
+                        )}
                         {f.help && <div className="text-[10px] text-muted-foreground mt-0.5">{f.help}</div>}
                       </div>
                     ))}

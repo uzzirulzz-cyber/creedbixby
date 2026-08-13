@@ -3,9 +3,32 @@ import { db } from '@/lib/db'
 import { getCurrentUserId, audit } from '@/lib/session'
 import { ok, notFound, err, withErrorHandler, parseBody } from '@/lib/api'
 import { ensureZaiConfig } from '@/lib/zai-config'
+import { createChatCompletion, isVectorEngineConfigured } from '@/lib/vectorengine'
 import ZAI from 'z-ai-web-dev-sdk'
 
 export const dynamic = 'force-dynamic'
+
+async function callAIJSON(messages: Array<{ role: 'system' | 'user'; content: string }>, temperature = 0.3, maxTokens = 280): Promise<string> {
+  // 1. Try VectorEngine with JSON response format
+  if (await isVectorEngineConfigured()) {
+    try {
+      const res = await createChatCompletion({ messages, temperature, maxTokens, responseFormat: 'json_object' })
+      return res.content
+    } catch (e) {
+      console.warn('[ai/lead-score] VectorEngine failed, falling back:', e instanceof Error ? e.message : '')
+    }
+  }
+  // 2. Fall back to Z.AI
+  ensureZaiConfig()
+  const zai = await ZAI.create()
+  const completion = await zai.chat.completions.create({
+    messages,
+    temperature,
+    max_tokens: maxTokens,
+    response_format: { type: 'json_object' },
+  } as Parameters<typeof zai.chat.completions.create>[0])
+  return completion.choices[0]?.message?.content ?? '{}'
+}
 
 // POST /api/ai/lead-score  { leadId } | { lead: {...} }
 export const POST = withErrorHandler(async (req: NextRequest) => {
@@ -30,23 +53,17 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
   let score = 50
   let reasoning = ''
   try {
-    ensureZaiConfig()
-    const zai = await ZAI.create()
-    const completion = await zai.chat.completions.create({
-      messages: [
-        { role: 'system', content: 'You are a lead-scoring engine. Given lead context, return JSON: {"score": 0-100, "reasoning": "short explanation"}. Score on intent (source, behavior), fit (company size/industry), engagement (follow-ups), and recency. Be conservative — only score above 80 for clearly qualified, ready-to-buy leads.' },
-        { role: 'user', content: JSON.stringify(payload) },
-      ],
-      temperature: 0.3,
-      max_tokens: 200,
-      response_format: { type: 'json_object' },
-    })
-    const raw = completion.choices[0]?.message?.content ?? '{}'
-    const parsed = JSON.parse(raw) as { score?: number; reasoning?: string }
+    const raw = await callAIJSON([
+      { role: 'system', content: 'You are a lead-scoring engine. Given lead context, return JSON: {"score": 0-100, "reasoning": "short explanation"}. Score on intent (source, behavior), fit (company size/industry), engagement (follow-ups), and recency. Be conservative — only score above 80 for clearly qualified, ready-to-buy leads.' },
+      { role: 'user', content: JSON.stringify(payload) },
+    ], 0.3, 200)
+    // Strip markdown code fences if present (GLM models wrap JSON in ```json ... ```)
+    const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/i, '').trim()
+    const parsed = JSON.parse(cleaned) as { score?: number; reasoning?: string }
     if (typeof parsed.score === 'number') score = Math.max(0, Math.min(100, Math.round(parsed.score)))
     if (typeof parsed.reasoning === 'string') reasoning = parsed.reasoning
   } catch (e) {
-    console.error('[ai/lead-score] ZAI failed', e)
+    console.error('[ai/lead-score] AI failed', e)
     // Fallback heuristic
     const baseStage: Record<string, number> = { new: 20, contacted: 35, qualified: 55, proposal: 75, negotiation: 85, won: 100, lost: 0 }
     score = baseStage[lead?.stage ?? 'new'] ?? 50

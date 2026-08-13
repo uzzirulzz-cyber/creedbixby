@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { getCurrentUserId } from '@/lib/session'
 import { ok, err, withErrorHandler, parseBody } from '@/lib/api'
 import { ensureZaiConfig } from '@/lib/zai-config'
+import { createChatCompletion, isVectorEngineConfigured } from '@/lib/vectorengine'
 import ZAI from 'z-ai-web-dev-sdk'
 
 export const dynamic = 'force-dynamic'
@@ -16,6 +17,39 @@ You help the user with:
 - Answering CRM-productivity questions
 
 Tone: concise, professional, slightly punchy. Always prefer specific recommendations over generic platitudes. When you suggest content with placeholders, use {{variable}} syntax. Keep responses under 250 words unless asked for more.`
+
+interface ChatMessage { role: 'system' | 'user' | 'assistant'; content: string }
+
+async function callAI(opts: { messages: ChatMessage[]; temperature?: number; maxTokens?: number; responseFormat?: 'text' | 'json_object' }): Promise<{ content: string; source: string }> {
+  // 1. Try VectorEngine first (works on Vercel production)
+  if (await isVectorEngineConfigured()) {
+    try {
+      const res = await createChatCompletion({
+        messages: opts.messages,
+        temperature: opts.temperature,
+        maxTokens: opts.maxTokens,
+        responseFormat: opts.responseFormat,
+      })
+      return { content: res.content, source: 'vectorengine' }
+    } catch (e) {
+      console.warn('[ai/chat] VectorEngine failed, falling back to ZAI:', e instanceof Error ? e.message : '')
+    }
+  }
+
+  // 2. Fall back to Z.AI SDK (works in dev with bundled sandbox token)
+  try {
+    ensureZaiConfig()
+    const zai = await ZAI.create()
+    const completion = await zai.chat.completions.create({
+      messages: opts.messages,
+      temperature: opts.temperature ?? 0.6,
+      max_tokens: opts.maxTokens ?? 600,
+    } as Parameters<typeof zai.chat.completions.create>[0])
+    return { content: completion.choices[0]?.message?.content ?? '', source: 'zai' }
+  } catch (e) {
+    throw new Error(`AI backend unavailable: ${e instanceof Error ? e.message : 'unknown'}`)
+  }
+}
 
 export const POST = withErrorHandler(async (req: NextRequest) => {
   const body = await parseBody<{ message?: string; threadId?: string; context?: string }>(req)
@@ -52,38 +86,29 @@ export const POST = withErrorHandler(async (req: NextRequest) => {
 
   let assistantContent: string
   try {
-    ensureZaiConfig()
-    const zai = await ZAI.create()
-    const completion = await zai.chat.completions.create({
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        ...history.map((h) => ({ role: h.role, content: h.content })),
-        ...(crmContext ? [{ role: 'system' as const, content: crmContext }] : []),
-      ],
-      temperature: 0.6,
-      max_tokens: 600,
-    })
-    assistantContent = completion.choices[0]?.message?.content ?? 'I could not generate a response. Please try again.'
+    const messages: ChatMessage[] = [
+      { role: 'system', content: SYSTEM_PROMPT },
+      ...history,
+      ...(crmContext ? [{ role: 'system' as const, content: crmContext }] : []),
+    ]
+    const res = await callAI({ messages, temperature: 0.6, maxTokens: 600 })
+    assistantContent = res.content || 'I could not generate a response. Please try again.'
   } catch (e) {
-    console.error('[ai/chat] ZAI failed', e)
+    console.error('[ai/chat] all AI backends failed', e)
     const errMsg = e instanceof Error ? e.message : 'unknown'
-    if (errMsg.includes('fetch failed') || errMsg.includes('Configuration file')) {
-      assistantContent = `👋 I'm Creed AI. In this deployed demo, the AI backend isn't reachable from Vercel's servers (the bundled Z.AI sandbox token only works in the dev environment).
+    if (errMsg.includes('not configured') || errMsg.includes('unavailable')) {
+      assistantContent = `👋 I'm Creed AI. To enable AI chat, configure the **OpenAI / Z.AI** integration in Settings → Integrations with a VectorEngine API key.
 
-**What works on this deployment:**
-- ✅ AI lead scoring (heuristic-based)
-- ✅ AI lead summaries (template-based)
-- ✅ All CRM features (leads, contacts, pipeline, payments, etc.)
+**What works without a key:**
+- ✅ AI lead scoring (heuristic)
+- ✅ AI lead summaries (template)
+- ✅ All CRM features
 
 **To enable full AI chat:**
-Set \`OPENAI_API_KEY\` or \`ZAI_API_KEY\` as a Vercel env var, then redeploy. The chat route will pick it up automatically.
+1. Get a VectorEngine API key (supports GPT-4o, Claude, GLM, DeepSeek — 566+ models)
+2. Go to Integrations → OpenAI / Z.AI → Configure → paste the key → Test connection
 
 Your message was: "${message.slice(0, 200)}"`
-
-      // Provide a canned but useful response for common queries
-      if (/draft|email|write/i.test(message)) {
-        assistantContent += `\n\n---\n**Template draft (offline):**\nHi {{first_name}},\n\nFollowing up on our conversation about {{company}}'s sales process. As discussed, I've attached pricing for our CRM platform.\n\nWould you have 15 minutes next Tuesday or Wednesday to walk through it?\n\nBest,\n{{sender_name}}`
-      }
     } else {
       assistantContent = `I'm here to help, but the AI backend returned an error: ${errMsg}. Please retry in a moment.`
     }
