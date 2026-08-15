@@ -22,6 +22,11 @@ export const metadata: Metadata = {
   keywords: ["CRM", "Creed", "sales", "AI", "leads", "pipeline"],
   authors: [{ name: "Creed" }],
   icons: { icon: "/favicon.svg" },
+  // Google AdSense site verification meta tag
+  // This tells Google's crawler that this site belongs to publisher ca-pub-8143075550797983
+  other: {
+    "google-adsense-account": "ca-pub-8143075550797983",
+  },
   openGraph: {
     title: "Creed CRM",
     description: "AI-native sales operating system",

@@ -1,14 +1,15 @@
+# Allow all crawlers including Google AdSense
+User-agent: *
+Allow: /
+Allow: /ads.txt
+
+# Explicitly allow Google AdSense crawler
+User-agent: Mediapartners-Google
+Allow: /
+
+# Explicitly allow Googlebot
 User-agent: Googlebot
 Allow: /
 
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
-User-agent: *
-Allow: /
+# Sitemap
+Sitemap: https://creed-bixx.vercel.app/sitemap.xml
