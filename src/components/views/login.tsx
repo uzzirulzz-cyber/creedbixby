@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Sparkles, Mail, Lock, Loader2, TrendingUp, Target, Zap } from 'lucide-react'
+import { AdSquare } from '@/components/adsense-ad'
 
 export function LoginView() {
   const { login } = useAuth()
@@ -117,6 +118,9 @@ export function LoginView() {
           <Feature icon={TrendingUp} label="Forecast" />
           <Feature icon={Zap} label="AI Assistant" />
         </div>
+
+        {/* AdSense ad on login page */}
+        <AdSquare className="rounded-lg overflow-hidden border" />
 
         <p className="text-center text-xs text-muted-foreground">
           Creed CRM v2 · ByeWind theme · Powered by VectorEngine AI

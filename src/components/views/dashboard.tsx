@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { useRouter } from '@/components/router'
 import type { DashboardStats, PipelineStageData, TimeSeriesPoint, ActivityItem } from '@/lib/types'
 import { PipelineChart, TrendChart, SourceChart } from '@/components/common/charts'
+import { AdBanner, AdSquare } from '@/components/adsense-ad'
 
 interface DashboardData {
   stats: DashboardStats
@@ -61,6 +62,9 @@ export function DashboardView() {
           </div>
         </div>
       </div>
+
+      {/* AdSense banner ad */}
+      <AdBanner className="rounded-lg overflow-hidden border bg-card" />
 
       {/* KPIs — ByeWind style colored tint cards */}
       <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
@@ -125,8 +129,8 @@ export function DashboardView() {
           <div className="flex items-center justify-between mb-3">
             <h3 className="font-semibold">Recent activity</h3>
           </div>
-          <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
-            {data.activity.map((a) => (
+          <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+            {data.activity.slice(0, 8).map((a) => (
               <div key={a.id} className="flex items-start gap-3 text-sm">
                 <div className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
                 <div className="min-w-0 flex-1">
@@ -137,6 +141,9 @@ export function DashboardView() {
             ))}
           </div>
         </Card>
+
+        {/* AdSense square ad */}
+        <AdSquare className="rounded-lg overflow-hidden border bg-card" />
       </div>
 
       {/* Total revenue banner */}
